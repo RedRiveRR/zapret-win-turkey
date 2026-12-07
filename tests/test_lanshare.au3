@@ -164,6 +164,17 @@ Func _TestLanShare()
     DirRemove($sCRoot, 1)
     _AssertFalse(_LanLogCompactFile($sCRoot), "kayıt yoksa hata vermez")
 
+    ; --- Kayıt boyutu (H46): sınırı aşmış kayıt okunmadan silinir; hata döngüsü sezilir ---
+    DirCreate($sCRoot & "\logs")
+    FileWrite($sCRoot & $LAN_LOG_REL, $sRaw)
+    _AssertTrue(_LanLogCompactFile($sCRoot, 10), "sınırı aşan kayıt silinir")
+    _AssertFalse(FileExists($sCRoot & $LAN_LOG_REL), "büyük kayıt okunmadan silindi")
+    DirRemove($sCRoot, 1)
+    _AssertFalse(_LanLogStorm(0, 100 * 1048576), "ilk ölçüm (önceki 0) fırtına sayılmaz")
+    _AssertFalse(_LanLogStorm(1048576, 2 * 1048576), "normal büyüme fırtına değil")
+    _AssertTrue(_LanLogStorm(1048576, 1048576 + $LAN_LOG_STORM_BYTES + 1), "bir denetimde sınırdan çok büyüme = hata döngüsü")
+    _AssertFalse(_LanLogStorm(50 * 1048576, 1024), "kayıt yeniden başladıysa fırtına değil")
+
     ; --- Artımlı okuma: yalnız yeni kısım, yarım satır bekletilir, dosya yenilenince sıfırlanır ---
     Local $sRoot = @TempDir & "\zwt-lan-dev-" & @MSEC
     DirCreate($sRoot & "\logs")

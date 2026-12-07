@@ -27,6 +27,16 @@ Func _TestLog()
     _AssertTrue(FileExists($sPath & ".1") And Not FileExists($sPath), "app.log.1 oluşur, app.log boşalır")
     _AssertFalse(_LogRotateIfNeeded($sDir & "\yok.log", 10), "olmayan dosya döndürülmez")
 
+    ; --- Oturum içinde döndürme (H46): program haftalarca açık kalınca app.log sınırsız büyümesin ---
+    Local $sBig = "x"
+    For $i = 1 To 20
+        $sBig &= $sBig
+    Next
+    FileWrite($sPath, $sBig) ; 1 MB > $LOG_MAX_BYTES
+    _LogInfo("döndürmeden sonra")
+    _AssertTrue(FileGetSize($sPath & ".1") >= 1048576, "sınırı aşmış app.log yazarken app.log.1'e taşınır")
+    _AssertTrue(FileGetSize($sPath) < 1024, "yeni app.log küçük")
+
     ; Başlatılmamış log çökmez.
     $__g_sLogPath = ""
     _LogInfo("yazılmamalı")
