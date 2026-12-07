@@ -101,3 +101,8 @@ public enum ProxyKeeperLogic {
         proxyOn && (!ownerAlive || engineFailures >= engineFailureLimit)
     }
 }
+
+extension HelperProtocol {
+    /// Sahip süreç (taslak).
+    public static func owner(claimed: Int32, peer: Int32) -> Int32 { claimed }
+}

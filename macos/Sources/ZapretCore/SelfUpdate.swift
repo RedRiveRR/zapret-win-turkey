@@ -66,3 +66,8 @@ public enum SelfUpdate {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }
+
+extension SelfUpdate {
+    /// Sürüm listesi (`/releases`) taslağı (stub).
+    public static func parseReleases(_ data: Data, repo: String = repo) -> Release? { nil }
+}
