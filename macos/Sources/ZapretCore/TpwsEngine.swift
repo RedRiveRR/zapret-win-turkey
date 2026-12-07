@@ -33,9 +33,12 @@ public final class TpwsEngine {
     private var process: Process?
     private var logHandle: FileHandle?
 
-    public init(port: Int = TpwsArgs.defaultPort, pidFile: URL? = nil) {
+    let logLimit: UInt64
+
+    public init(port: Int = TpwsArgs.defaultPort, pidFile: URL? = nil, logLimit: UInt64 = 2 * 1024 * 1024) {
         self.port = port
         self.pidFile = pidFile
+        self.logLimit = logLimit
     }
 
     public var isRunning: Bool { queue.sync { process?.isRunning ?? false } }
