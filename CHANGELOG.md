@@ -8,6 +8,12 @@ Bu dosya, [alimali54/zapret-win-turkey](https://github.com/alimali54/zapret-win-
 - **İçinde `<` geçen stratejilerle (ör. `--out-range="<s1"`, tam analizde çıkabiliyor) servis kurulamıyor, servis stratejisi değiştirilemiyor ve otomatik onarım bu stratejiye geçemiyordu.** Komut `cmd.exe` üzerinden veriliyordu; `cmd` `<` işaretini dosyadan okuma sanıyordu ("sc create hata kodu 1"). Artık `sc.exe` doğrudan çağrılır.
 - **Otomatik onarım Şifreli DNS (DNSCrypt) kullananların DNS'ini Cloudflare'e çeviriyordu.** DNSCrypt bir an yanıt vermeyince DNS "zehirli" sayılıp Cloudflare'e geçiliyordu; Cloudflare'in çalışmadığı hatlarda (ör. Vodafone) bu Discord'u tamamen koparıyordu. Artık DNSCrypt servisi yeniden başlatılır, DNS ayarına dokunulmaz.
 - Ağ paylaşımı günlüğünde "error" geçen satırlar yakalanmıyordu; bir hata mesajında kayıt dosyasının adı bozuk görünüyordu (`logs\app.log`).
+- **Ağ paylaşımının kayıt dosyası (`logs\paylasim.log`) bilgisayar uyuyunca ya da ağ bağlantısı kopunca dakikalar içinde gigabaytlarca büyüyebiliyordu** (bir kullanıcıda 200 GB). go-pcap2socks ağ kartını kaybedince durmadan hata satırı yazıyor. Artık bu sezilir, paylaşım durdurulur ve bildirilir; program açılırken önceki oturumdan kalmış sahipsiz go-pcap2socks kapatılır, çok büyümüş kayıt okunmadan silinir (önceden açılışta tamamı okunuyordu). `logs\app.log` program açıkken de 512 KB'ta döndürülür (önceden yalnız açılışta).
+
+### macOS
+- **Günlükler sınırlı:** ağ paylaşımı (ağ geçidi) günlüğü ağ kartı kaybolunca durmadan büyüyordu; artık 10 MB'ta döner, hata döngüsü sezilince ağ geçidi durdurulup ağ gelince kendiliğinden yeniden açılır. `app.log` 5 MB, `tpws.log` 2 MB, yardımcı günlüğü 1 MB. Eski büyük dosyalar açılışta silinir. Yönetici yardımcısı güncellenir (bir kez parola).
+- **Güncelleme bildirimi:** son sürüm yalnız Windows'a çıktıysa Mac uygulaması hiç güncelleme göstermiyordu; artık Mac paketi olan en yeni sürümü bulur.
+- **Çok sayıda bağlantıda internet takılıyordu:** uygulama macOS'un varsayılan 256 açık dosya sınırıyla çalışıyordu (~120 eş zamanlı bağlantı); sınır yükseltildi. Zapret açıkken macOS uygulamayı uyutmaz (App Nap).
 
 ## [v5.2.7] — 2026-11-10 — kararlı (Windows)
 

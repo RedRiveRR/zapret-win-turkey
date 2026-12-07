@@ -4,7 +4,7 @@
 ; =========================================================================
 ; --- GÜNLÜK (LOG) ---
 ; logs\app.log dosyasına zaman damgalı satırlar yazar. Dosya $LOG_MAX_BYTES
-; boyutunu aşarsa app.log.1 olarak saklanır ve yeni dosya açılır.
+; boyutunu aşarsa (açılışta ve her yazmada denetlenir) app.log.1 olarak saklanır ve yeni dosya açılır.
 ; Log yazılamazsa program çalışmaya devam eder (hata sessizce yutulur).
 ; =========================================================================
 
@@ -39,6 +39,8 @@ EndFunc
 
 Func _Log($sLevel, $sMsg)
     If $__g_sLogPath = "" Then Return
+    ; Program haftalarca açık kalabilir: sınır her yazmada denetlenir (H46; önceden yalnız açılışta).
+    _LogRotateIfNeeded($__g_sLogPath, $LOG_MAX_BYTES)
     Local $hFile = FileOpen($__g_sLogPath, $FO_APPEND + $FO_UTF8_NOBOM)
     If $hFile = -1 Then Return
     FileWriteLine($hFile, _LogFormatLine($sLevel, $sMsg, _LogTimestamp()))

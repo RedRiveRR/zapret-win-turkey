@@ -537,6 +537,14 @@ EndFunc
 ; (sorun bildirmek için) kalır. Çalışırken $LAN_LOG_MAX_BYTES aşılırsa paylaşım yeniden başlatılır.
 ; =========================================================================
 Global Const $LAN_LOG_MAX_BYTES = 64 * 1024 * 1024
+; Hata döngüsü (H46): ağ kartı kaybolunca (uyku, kablo, Wi-Fi) go-pcap2socks okuma döngüsünde beklemeden
+; "read packet error" yazar: saniyede onlarca MB (bir kullanıcıda kayıt 200 GB oldu). Normal kullanım dakikada ~100 KB.
+Global Const $LAN_LOG_STORM_BYTES = 16 * 1024 * 1024
+
+; İki denetim arasında kayıt $LAN_LOG_STORM_BYTES'tan çok büyüdüyse go-pcap2socks hata döngüsündedir (saf).
+Func _LanLogStorm($iPrevSize, $iSize)
+    Return $iPrevSize > 0 And $iSize - $iPrevSize > $LAN_LOG_STORM_BYTES
+EndFunc
 
 ; Kaydı küçültür (saf): bağlantı satırları atılır, MAC adresleri maskelenir.
 Func _LanLogCompact($sText)
@@ -549,9 +557,16 @@ Func _LanLogCompact($sText)
 EndFunc
 
 ; Paylaşım kaydını küçültür (paylaşım kapalıyken). Değiştiyse True.
-Func _LanLogCompactFile($sRoot)
+; Sınırı aşmış kayıt (ör. denetimsiz kalmış hata döngüsü, H46) okunmaz — bellek ve süre yetmez — silinir.
+Func _LanLogCompactFile($sRoot, $iMaxBytes = $LAN_LOG_MAX_BYTES)
     Local $sLog = $sRoot & $LAN_LOG_REL
     If Not FileExists($sLog) Then Return False
+    Local $iSize = FileGetSize($sLog)
+    If $iSize > $iMaxBytes Then
+        FileDelete($sLog)
+        _LogWarn("Ağ paylaşımı kaydı çok büyüktü (" & Round($iSize / 1048576) & " MB); okunmadan silindi")
+        Return True
+    EndIf
     Local $sOld = FileRead($sLog)
     If @error Then Return False
     Local $sNew = _LanLogCompact($sOld)

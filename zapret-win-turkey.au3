@@ -143,7 +143,11 @@ Local $exludelistPath = @ScriptDir & "\config\excludelist.txt"
 Global $strategiesIniPath = @ScriptDir & "\config\strategies.ini"
 ; Paketle gelen varsayılan site listeleri (config\varsayilan\) yalnız eksikse kopyalanır.
 _InstallEnsureConfigDefaults(@ScriptDir)
-; Önceki oturumdan (ör. çökme) kalmış paylaşım kaydındaki bağlantı satırları silinir.
+; Önceki oturumdan (ör. çökme) kalmış paylaşım: sahipsiz go-pcap2socks denetimsiz yazmaya devam eder (H46),
+; kapatılır (yalnız bu paketteki kopya); kayıttaki bağlantı satırları silinir, çok büyükse kayıt silinir.
+; Tek örnek kilidi yok: aynı exe'den başka bir süreç (açık program, sağlık alt süreci) varsa paylaşım onundur, dokunulmaz.
+If $g_sUiPreviewDir = "" And ProcessExists("go-pcap2socks.exe") And UBound(ProcessList(StringRegExpReplace(@AutoItExe, "^.*\\", ""))) <= 2 Then _
+        _KillProcessesUnderDir(@ScriptDir & "\bin\go-pcap2socks")
 If Not ProcessExists("go-pcap2socks.exe") Then _LanLogCompactFile(@ScriptDir)
 Global $g_aStrategies = _StrategyDefaults("Zapret2")
 
@@ -166,7 +170,7 @@ Global $isZapretRunning = False
 Global $zapretPID = 0
 Global $pcapPID = 0
 ; Ağ paylaşımı: kullanılan cihaz ayarları (_LanPlan), kart (_LanParseAdapter), son hata, otomatik yeniden başlatma sayısı
-Global $g_aLanPlan[5] = ["", "", "", "", ""], $g_aLanAdapter[5] = ["", "", "", False, ""], $g_sLanError = "", $g_iLanRestarts = 0
+Global $g_aLanPlan[5] = ["", "", "", "", ""], $g_aLanAdapter[5] = ["", "", "", False, ""], $g_sLanError = "", $g_iLanRestarts = 0, $g_iLanLogPrev = 0
 ; Yeni arayüzün paylaşım sayfası: Npcap durumu ("var/uyumsuz/yok", "" = okunmadı), cihaz MTU'su, son gönderilen mesaj
 Global $g_sLanNpcap = "", $g_sLanMtu = "", $g_sWebLastLanJson = ""
 ; Yeni arayüz: paylaşım başlat/durdur bitti, sayfadaki "Başlatılıyor…" kilidi açılsın (bir sonraki eşitlemede "bitti").
@@ -1689,6 +1693,7 @@ EndFunc
 Func _LanShareStop()
     _LanStop($pcapPID, @ScriptDir)
     $pcapPID = 0
+    $g_iLanLogPrev = 0
     _LanDevicesReset()
     _LanShareSetOn(False)
 EndFunc
@@ -1791,8 +1796,20 @@ Func _LanShareWatch()
     If Not _StateLanOn() Then Return
     If _LanIsRunning($pcapPID) Then
         If $g_sLanMtu = "" Then $g_sLanMtu = _LanParseMtu(_LanLogTail(@ScriptDir & $LAN_LOG_REL, 40))
+        ; Hata döngüsü (H46): kayıt bir denetimde $LAN_LOG_STORM_BYTES'tan çok büyüdüyse ağ kartı kopmuştur
+        ; (uyku, kablo, Wi-Fi); go-pcap2socks yalnız diski doldurur, yeniden başlatmak da işe yaramaz → durdurulur.
+        Local $iLogSize = _LanLogSize(@ScriptDir)
+        If _LanLogStorm($g_iLanLogPrev, $iLogSize) Then
+            _LogWarn("Ağ paylaşımı: go-pcap2socks hata döngüsünde (kayıt bir denetimde " & Round(($iLogSize - $g_iLanLogPrev) / 1048576) & _
+                    " MB büyüdü); ağ kartı koptu olabilir (uyku, kablo, Wi-Fi). Paylaşım durduruldu")
+            _LanShareStop()
+            $g_sLanError = "Ağ kartı bağlantısı koptu (uyku, kablo ya da Wi-Fi). Paylaşım durduruldu; bağlantı gelince yeniden başlatın."
+            _LanShareNotify("Ağ paylaşımı durdu", $g_sLanError, False)
+            Return
+        EndIf
+        $g_iLanLogPrev = $iLogSize
         ; Kayıt sınırı (lib/LanShare.au3): çok uzun/yoğun oturumda paylaşım bir kez yeniden başlar, kayıt sıfırlanır.
-        If _LanLogSize(@ScriptDir) > $LAN_LOG_MAX_BYTES Then
+        If $iLogSize > $LAN_LOG_MAX_BYTES Then
             _LogWarn("Ağ paylaşımı: kayıt " & Int($LAN_LOG_MAX_BYTES / 1048576) & " MB sınırını aştı; paylaşım yeniden başlatılıyor")
             _LanShareStop()
             If _LanShareStart(False) Then Return
