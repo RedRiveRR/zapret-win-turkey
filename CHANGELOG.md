@@ -2,7 +2,7 @@
 
 Bu dosya, [alimali54/zapret-win-turkey](https://github.com/alimali54/zapret-win-turkey) üzerine bu fork'ta (`gelistirme` dalı) yapılan değişiklikleri listeler. Temel: upstream `9eeac04` (v4.5 kaynakları).
 
-## [Yayınlanmamış]
+## [v5.2.8] — 2026-12-07 — kararlı (Windows + macOS)
 
 ### Windows
 - **İçinde `<` geçen stratejilerle (ör. `--out-range="<s1"`, tam analizde çıkabiliyor) servis kurulamıyor, servis stratejisi değiştirilemiyor ve otomatik onarım bu stratejiye geçemiyordu.** Komut `cmd.exe` üzerinden veriliyordu; `cmd` `<` işaretini dosyadan okuma sanıyordu ("sc create hata kodu 1"). Artık `sc.exe` doğrudan çağrılır.
