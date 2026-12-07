@@ -11,6 +11,11 @@ final class ProxyKeeper {
     private var failures = 0
     private var gateway: Process?
     private var gatewayOwner: Int32 = 0
+    private var gatewayPipe: PipeLog?
+    /// Hata döngüsünden sonra yeniden deneme (H46): sahip yaşadıkça, 30 sn'den 10 dk'ya artan aralıkla.
+    private var gatewayRetryAt: Date?
+    private var gatewayRetryOwner: Int32 = 0
+    private var gatewayRetryDelay: TimeInterval = 30
 
     func handle(_ cmd: HelperCommand) -> String {
         switch cmd {
@@ -24,14 +29,31 @@ final class ProxyKeeper {
             return HelperProtocol.encodeReply(ok: true, message: HelperProtocol.statusMessage(on: on))
         case .gatewayOn(let pid):
             let err = gatewayOn(ownerPid: pid)
+            if err == nil { gatewayRetryAt = nil; gatewayRetryDelay = 30 }
             return HelperProtocol.encodeReply(ok: err == nil, message: err ?? "ağ geçidi açık")
         case .gatewayOff:
+            gatewayRetryAt = nil
             gatewayOff()
             return HelperProtocol.encodeReply(ok: true, message: "ağ geçidi kapalı")
         }
     }
 
     func tick() {
+        if gateway == nil, let at = gatewayRetryAt, Date() >= at {
+            let owner = gatewayRetryOwner
+            if kill(owner, 0) == 0 || errno == EPERM {
+                if let err = gatewayOn(ownerPid: owner) {
+                    gatewayRetryDelay = min(gatewayRetryDelay * 2, 600)
+                    gatewayRetryAt = Date().addingTimeInterval(gatewayRetryDelay)
+                    log("ağ geçidi yeniden açılamadı (\(Int(gatewayRetryDelay)) sn sonra yeniden): \(err)")
+                } else {
+                    gatewayRetryAt = nil
+                    log("ağ geçidi hata döngüsünden sonra yeniden açıldı")
+                }
+            } else {
+                gatewayRetryAt = nil
+            }
+        }
         if let g = gateway {
             let ownerAlive = kill(gatewayOwner, 0) == 0 || errno == EPERM
             if !g.isRunning || !ownerAlive {
@@ -108,30 +130,52 @@ final class ProxyKeeper {
         try? fm.createDirectory(atPath: (HelperPaths.gatewayConfig as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         guard fm.createFile(atPath: HelperPaths.gatewayConfig, contents: Data(plan.config(socksPort: GatewayPorts.socks, interfaceAddress: lan).utf8),
                             attributes: [.posixPermissions: 0o644]) else { return "Ağ geçidi yapılandırması yazılamadı." }
-        fm.createFile(atPath: HelperPaths.gatewayLog, contents: nil, attributes: [.posixPermissions: 0o644])
-        guard let logHandle = FileHandle(forWritingAtPath: HelperPaths.gatewayLog) else { return "Ağ geçidi günlüğü açılamadı." }
+        // Çıktı boru + sınırla (H46): ağ kartı kaybolunca go-pcap2socks saniyede yüz binlerce hata satırı yazar
+        // (bir kullanıcıda 200 GB). Fırtına sezilince durdurulur, sonra yeniden denenir.
+        var storm = LogLimits.gatewayStorm()
+        var stormFired = false
         let p = Process()
+        let pipe = PipeLog(log: CappedLog(url: URL(fileURLWithPath: HelperPaths.gatewayLog), limit: LogLimits.gateway, truncate: true)) {
+            [weak self, weak p] chunk in
+            guard !stormFired, storm.feed(chunk) else { return }
+            stormFired = true
+            guard let self = self, let p = p else { return }
+            self.queue.async { self.gatewayStormed(p) }
+        }
         p.executableURL = URL(fileURLWithPath: HelperPaths.gatewayBinary)
         p.arguments = [HelperPaths.gatewayConfig]
         p.environment = ["SLOG_LEVEL": "info", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
-        p.standardOutput = logHandle
-        p.standardError = logHandle
+        pipe.attach(to: p)
         do { try p.run() } catch { return "Ağ geçidi başlatılamadı: \(error.localizedDescription)" }
+        pipe.didLaunch()
         Thread.sleep(forTimeInterval: 1.5)
         guard p.isRunning else {
+            _ = pipe.waitForEnd(timeout: 1)
             let tail = (try? String(contentsOfFile: HelperPaths.gatewayLog, encoding: .utf8))?
                 .split(separator: "\n").suffix(3).joined(separator: " | ") ?? ""
             return "Ağ geçidi hemen kapandı. " + tail
         }
         gateway = p
+        gatewayPipe = pipe
         gatewayOwner = pid
         log("ağ geçidi açıldı: \(plan.gateway) (\(plan.network)), arayüz \(lan ?? "otomatik"), sahip pid \(pid)")
         return nil
     }
 
+    /// Okuma iş parçacığı hata fırtınası gördü: araç işe yaramıyor (ağ kartı yok), yalnız diski dolduruyor.
+    private func gatewayStormed(_ p: Process) {
+        guard gateway === p else { return }
+        let owner = gatewayOwner
+        gatewayOff()
+        gatewayRetryOwner = owner
+        gatewayRetryAt = Date().addingTimeInterval(gatewayRetryDelay)
+        log("ağ geçidi hata döngüsünde (ağ kartı kayboldu? uyku / Wi-Fi kopması): durduruldu, \(Int(gatewayRetryDelay)) sn sonra yeniden denenecek")
+    }
+
     private func gatewayOff() {
         guard let p = gateway else { return }
         gateway = nil
+        gatewayPipe = nil
         if p.isRunning {
             p.terminate()
             let deadline = Date().addingTimeInterval(3)
@@ -155,6 +199,16 @@ final class ProxyKeeper {
     }
 
     private func log(_ s: String) {
-        FileHandle.standardError.write("\(Date()) \(s)\n".data(using: .utf8)!)
+        Self.trimOwnLog()
+        let d = Data("\(Date()) \(s)\n".utf8)
+        _ = d.withUnsafeBytes { write(STDERR_FILENO, $0.baseAddress, $0.count) } // FileHandle.write disk doluyken çöker
+    }
+
+    /// Yardımcının kendi günlüğü (launchd StandardErrorPath, ekleme kipi): sınırı aşarsa boşaltılır (H46).
+    static func trimOwnLog() {
+        var st = stat()
+        if fstat(STDERR_FILENO, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG, UInt64(st.st_size) > LogLimits.helper {
+            _ = ftruncate(STDERR_FILENO, 0)
+        }
     }
 }

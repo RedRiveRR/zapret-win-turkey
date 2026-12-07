@@ -617,17 +617,16 @@ final class AppController: NSObject, WKScriptMessageHandler {
     }
 
     private static let logLock = NSLock() // ön proxy iş parçacıkları da yazar
-
-    func log(_ s: String) {
-        Self.logLock.lock(); defer { Self.logLock.unlock() }
+    /// Sınırlı (H46): 5 MB + app.log.1; ayrıntı kipi ve paylaşım bağlantı başına satır yazar.
+    private static let appLog = CappedLog(url: logDir.appendingPathComponent("app.log"), limit: LogLimits.app)
+    private static let logTime: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        let line = "\(f.string(from: Date())) \(s)\n"
-        let url = Self.logDir.appendingPathComponent("app.log")
-        if let h = try? FileHandle(forWritingTo: url) {
-            h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); try? h.close()
-        } else {
-            try? line.write(to: url, atomically: true, encoding: .utf8)
-        }
+        return f
+    }()
+
+    func log(_ s: String) {
+        Self.logLock.lock(); defer { Self.logLock.unlock() } // DateFormatter iş parçacığı güvenli değil
+        Self.appLog.write(line: "\(Self.logTime.string(from: Date())) \(s)")
     }
 }

@@ -19,6 +19,7 @@ guard let uidText = argValue("--uid"), let allowedUid = uid_t(uidText) else {
 
 // İstemci yanıtı beklemeden kapanırsa write SIGPIPE ile yardımcıyı öldürmesin (gözden geçirme #4)
 signal(SIGPIPE, SIG_IGN)
+ProxyKeeper.trimOwnLog() // önceki sürümlerden kalan büyük günlük (H46)
 
 let keeper = ProxyKeeper()
 keeper.restoreLeftover() // önceki çökmeden kalan yedek varsa proxy'yi geri al

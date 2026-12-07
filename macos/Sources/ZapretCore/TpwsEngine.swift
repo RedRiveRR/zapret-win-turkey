@@ -31,11 +31,11 @@ public final class TpwsEngine {
     let pidFile: URL?
     private let queue = DispatchQueue(label: "com.redriverr.zapret.engine")
     private var process: Process?
-    private var logHandle: FileHandle?
+    private var pipeLog: PipeLog?
 
     let logLimit: UInt64
 
-    public init(port: Int = TpwsArgs.defaultPort, pidFile: URL? = nil, logLimit: UInt64 = 2 * 1024 * 1024) {
+    public init(port: Int = TpwsArgs.defaultPort, pidFile: URL? = nil, logLimit: UInt64 = LogLimits.tpws) {
         self.port = port
         self.pidFile = pidFile
         self.logLimit = logLimit
@@ -56,6 +56,8 @@ public final class TpwsEngine {
             if !TpwsArgs.isPortFree(port) { return }
             Thread.sleep(forTimeInterval: 0.1)
         }
+        let pl = queue.sync { pipeLog }
+        _ = pl?.waitForEnd(timeout: 1) // son satırlar dosyaya yazılsın
         stop() // erken kapanma: bildirim tetiklenmez, ayrıntılı hata döner
         let tail = (try? String(contentsOf: logURL, encoding: .utf8))?
             .split(separator: "\n").suffix(3).joined(separator: " | ") ?? ""
@@ -65,13 +67,12 @@ public final class TpwsEngine {
     /// Süreci başlatır (testler doğrudan çağırır).
     func launch(argv: [String], logURL: URL) throws {
         try queue.sync {
-            FileManager.default.createFile(atPath: logURL.path, contents: nil)
-            let log = try FileHandle(forWritingTo: logURL)
+            // Günlük boru + sınırla (H46): tpws hata döngüsüne girerse (ör. accept: Too many open files) disk dolmasın.
+            let log = PipeLog(log: CappedLog(url: logURL, limit: logLimit, truncate: true))
             let p = Process()
             p.executableURL = URL(fileURLWithPath: argv[0])
             p.arguments = Array(argv.dropFirst())
-            p.standardOutput = log
-            p.standardError = log
+            log.attach(to: p)
             p.terminationHandler = { [weak self] proc in
                 guard let self = self else { return }
                 self.queue.async {
@@ -82,8 +83,9 @@ public final class TpwsEngine {
                 }
             }
             try p.run()
+            log.didLaunch()
             process = p
-            logHandle = log
+            pipeLog = log
             if let f = pidFile { try? "\(p.processIdentifier)".write(to: f, atomically: true, encoding: .utf8) }
         }
     }
@@ -105,8 +107,7 @@ public final class TpwsEngine {
 
     private func clearLocked() {
         process = nil
-        try? logHandle?.close()
-        logHandle = nil
+        pipeLog = nil // okuma iş parçacığı EOF'ta kendiliğinden kapanır
         if let f = pidFile { try? FileManager.default.removeItem(at: f) }
     }
 

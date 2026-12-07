@@ -28,10 +28,23 @@ public enum HelperPaths {
     public static let gatewayLog = "/var/log/com.redriverr.zapret.pcap2socks.log"
 }
 
+/// Günlük sınırları (H46). Her dosya en çok bu kadar + bir `.1` yedeği.
+public enum LogLimits {
+    public static let app: UInt64 = 5 * 1024 * 1024
+    public static let tpws: UInt64 = 2 * 1024 * 1024
+    public static let gateway: UInt64 = 10 * 1024 * 1024
+    public static let helper: UInt64 = 1 * 1024 * 1024
+    /// go-pcap2socks okuma/yazma hatası: 10 sn'de 2000 satır = hata döngüsü (normal çalışmada hiç görülmez).
+    public static func gatewayStorm() -> LogStorm {
+        LogStorm(patterns: ["read packet error", "write packet error"], threshold: 2000, window: 10)
+    }
+}
+
 /// Yardımcının sürümü. 2: Güvenli Web Proxy'yi de yönetir (Discord güncelleyicisi için). 3: ağ geçidi (go-pcap2socks).
+/// 4: günlükler sınırlı, go-pcap2socks hata döngüsünde durdurulup yeniden denenir (H46).
 /// Eski (sürümsüz) yardımcı `status` yanıtında sürüm vermez; uygulama onu yeniden kurar.
 extension HelperProtocol {
-    public static let version = 3
+    public static let version = 4
 
     public static func statusMessage(on: Bool) -> String { "\(on ? "acik" : "kapali") v\(version)" }
 
