@@ -2303,7 +2303,7 @@ Func _WebUiShowSmartResults()
     If $bOk Then
         MsgBox(64 + 8192, "Servis Güncellendi", "Servis yeni stratejiyle yeniden başlatıldı:" & @CRLF & $sAfter)
     Else
-        MsgBox(16 + 8192, "Servis Güncellenemedi", "Servis yeni stratejiyle başlatılamadı. logspp.log dosyasına bakın.")
+        MsgBox(16 + 8192, "Servis Güncellenemedi", "Servis yeni stratejiyle başlatılamadı. logs\app.log dosyasına bakın.")
     EndIf
     $bServiceStoppedWarned = False
     CheckServiceStatus($btnRunZapret, $lblStatusText, $aCriticalButtons, $cmbFilter)

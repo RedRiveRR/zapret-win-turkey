@@ -87,6 +87,21 @@ try {
         }
     }
 
+    # Kaynaklarda görünmez kontrol karakteri olmasın (2026-12-07: betikle yapılan düzenlemelerde "\a" ve "\b"
+    # kaçışları BEL/backspace'e dönüşmüştü: bir mesajda "logs<BEL>pp.log", bir regex'te hiç eşleşmeyen "\b").
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        Write-Host "== Kontrol karakteri taraması" -ForegroundColor Cyan
+        $ctrl = @(git -C $repo grep -I -n -P '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]' -- '*.au3' '*.js' '*.html' '*.css' '*.ps1' '*.ini' '*.md' ':!bin/' 2>$null)
+        if ($ctrl.Count -gt 0) {
+            $failed = $true
+            $ctrl | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+            Write-Host "FAIL kaynakta kontrol karakteri ($($ctrl.Count) satır)" -ForegroundColor Red
+        }
+        else {
+            Write-Host "ok   kontrol karakteri yok"
+        }
+    }
+
     # Repoya bu bilgisayarın kişisel bilgileri girmesin (H27: testlere gerçek kullanıcı adı ve ev ağı IP'si
     # yazılmıştı). Aranan değerler betikte yazılı değildir; her çalıştırmada bu bilgisayardan okunur.
     # Taranan: izlenen + henüz eklenmemiş (yoksayılmayan) metin dosyaları; üçüncü taraf ikilileri (bin\) hariç.

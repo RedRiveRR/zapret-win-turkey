@@ -251,12 +251,20 @@ Func _HealthRun($sRoot, $sName, $sAppName, $bFromGui = False, $bFromApp = False)
 
     ; 3) DNS
     If CheckDnsPoisoningSilent() Then
-        If IniRead($sIni, "Health", "AutoFixDns", "1") = "1" And _SetSystemDNS() Then
-            Sleep(1500)
-            If _HealthProbe($sCurl, $sNull) Then Return __HealthDone($sIni, "DNS zehirlenmesi Cloudflare DNS ile giderildi.")
-        Else
-            Return __HealthFail($sIni, "DNS zehirlenmesi var ama otomatik DNS düzeltme kapalı ya da yapılamadı.")
-        EndIf
+        Switch _HealthDnsAction(IniRead($sIni, "Settings", "DnscryptInstalled", "0") = "1", IniRead($sIni, "Health", "AutoFixDns", "1") = "1")
+            Case "dnscrypt"
+                _LogWarn("Sağlık kontrolü: şifreli DNS yanıt vermiyor; DNSCrypt servisi yeniden başlatılıyor (DNS ayarına dokunulmaz)")
+                _ServiceStop("dnscrypt-proxy")
+                _ServiceStart("dnscrypt-proxy")
+                Sleep(1500)
+                If _HealthProbe($sCurl, $sNull) Then Return __HealthDone($sIni, "Şifreli DNS (DNSCrypt) yeniden başlatıldı.")
+            Case "cloudflare"
+                If Not _SetSystemDNS() Then Return __HealthFail($sIni, "DNS zehirlenmesi var ama DNS değiştirilemedi.")
+                Sleep(1500)
+                If _HealthProbe($sCurl, $sNull) Then Return __HealthDone($sIni, "DNS zehirlenmesi Cloudflare DNS ile giderildi.")
+            Case Else
+                Return __HealthFail($sIni, "DNS zehirlenmesi var ama otomatik DNS düzeltme kapalı.")
+        EndSwitch
     EndIf
 
     ; 4) Yedek stratejiler
@@ -304,6 +312,14 @@ Func _HealthRun($sRoot, $sName, $sAppName, $bFromGui = False, $bFromApp = False)
         _ServiceStart($sName)
     EndIf
     Return __HealthFail($sIni, "Otomatik onarım başarısız; servis eski stratejisinde bırakıldı. Programı açıp 'ISS Analizi' ile tam analiz yapabilirsiniz.")
+EndFunc
+
+; DNS sorunluyken onarım ne yapmalı? Şifreli DNS (DNSCrypt) kuruluysa onun servisi yeniden başlatılır ve
+; DNS ayarına dokunulmaz: Cloudflare'e çevirmek, düz DNS'in yanıt vermediği hatlarda (ör. Vodafone)
+; kullanıcının çalışan DNS'ini silip Discord'u tamamen koparıyordu. "" = bir şey yapma.
+Func _HealthDnsAction($bCryptOn, $bAutoFix)
+    If $bCryptOn Then Return "dnscrypt"
+    Return $bAutoFix ? "cloudflare" : ""
 EndFunc
 
 ; Servis kurulduktan sonra sorulur: otomatik onarım açılsın mı? Cevap config.ini [Health] Enabled'da.

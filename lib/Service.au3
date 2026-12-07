@@ -22,6 +22,13 @@ Func _ServiceBuildBinPath($sExePath, $sArgs)
     Return StringReplace('"' & $sExePath & '" ' & $sArgs, '"', '\"')
 EndFunc
 
+; binPath içeren sc.exe komut satırı. cmd.exe'siz çalıştırılır: cmd \" kaçışını tanımaz, her " tırnak
+; durumunu değiştirir; stratejideki "<s1" / "s1<d1" gibi değerler yönlendirme sayılıp komut hiç
+; çalışmıyordu (servis kurulamıyor / güncellenemiyordu). sc.exe C çalışma zamanı kurallarıyla \"'i doğru okur.
+Func _ServiceScBinPathCmd($sVerb, $sName, $sBinPath, $sTail = "")
+    Return '"' & @SystemDir & '\sc.exe" ' & $sVerb & " " & $sName & ' binPath= "' & $sBinPath & '"' & ($sTail = "" ? "" : " " & $sTail)
+EndFunc
+
 ; "sc query" çıktısından durum: RUNNING, STOPPED, START_PENDING, STOP_PENDING...
 ; Servis yoksa "", servis var ama STATE satırı okunamıyorsa "UNKNOWN".
 Func _ServiceParseState($sQueryOut)
@@ -104,7 +111,7 @@ EndFunc
 
 ; Servisi kurar ve başlatır. Dönüş: sc create çıkış kodu (0 = başarılı).
 Func _ServiceInstall($sName, $sExePath, $sArgs, $bRecovery = False)
-    Local $iCreate = RunWait(@ComSpec & " /c sc create " & $sName & ' binPath= "' & _ServiceBuildBinPath($sExePath, $sArgs) & '" start= auto', "", @SW_HIDE)
+    Local $iCreate = RunWait(_ServiceScBinPathCmd("create", $sName, _ServiceBuildBinPath($sExePath, $sArgs), "start= auto"), "", @SW_HIDE)
     If $iCreate <> 0 Then Return $iCreate
     RunWait(@ComSpec & ' /c sc description ' & $sName & ' "' & $SERVICE_DESCRIPTION & '"', "", @SW_HIDE)
     _ServiceSetRecovery($sName, $bRecovery)
@@ -117,7 +124,7 @@ EndFunc
 Func _ServiceUpdateArgs($sName, $sExePath, $sArgs)
     RunWait(@ComSpec & " /c sc stop " & $sName, "", @SW_HIDE)
     _ServiceWaitState($sName, "STOPPED", 10000)
-    Local $iCfg = RunWait(@ComSpec & " /c sc config " & $sName & ' binPath= "' & _ServiceBuildBinPath($sExePath, $sArgs) & '"', "", @SW_HIDE)
+    Local $iCfg = RunWait(_ServiceScBinPathCmd("config", $sName, _ServiceBuildBinPath($sExePath, $sArgs)), "", @SW_HIDE)
     If $iCfg <> 0 Then
         RunWait(@ComSpec & " /c sc start " & $sName, "", @SW_HIDE)
         Return SetError(1, $iCfg, False)
@@ -131,7 +138,7 @@ Func _ServiceRestoreBinPath($sName, $sRawBinPath)
     If $sRawBinPath = "" Then Return False
     RunWait(@ComSpec & " /c sc stop " & $sName, "", @SW_HIDE)
     _ServiceWaitState($sName, "STOPPED", 10000)
-    Local $iCfg = RunWait(@ComSpec & " /c sc config " & $sName & ' binPath= "' & StringReplace($sRawBinPath, '"', '\"') & '"', "", @SW_HIDE)
+    Local $iCfg = RunWait(_ServiceScBinPathCmd("config", $sName, StringReplace($sRawBinPath, '"', '\"')), "", @SW_HIDE)
     RunWait(@ComSpec & " /c sc start " & $sName, "", @SW_HIDE)
     Return $iCfg = 0 And _ServiceWaitState($sName, "RUNNING", 10000)
 EndFunc
@@ -148,7 +155,7 @@ Func _ServiceMigrateDhcpFilter($sName)
     If _ServiceGetState($sName) = "RUNNING" Then
         $bOk = _ServiceRestoreBinPath($sName, $sFixed)
     Else
-        $bOk = RunWait(@ComSpec & " /c sc config " & $sName & ' binPath= "' & StringReplace($sFixed, '"', '\"') & '"', "", @SW_HIDE) = 0
+        $bOk = RunWait(_ServiceScBinPathCmd("config", $sName, StringReplace($sFixed, '"', '\"')), "", @SW_HIDE) = 0
     EndIf
     If $bOk Then
         _LogInfo("Servis komutu düzeltildi (DHCP UDP 67 yakalanmaz H31; syndata/OOB filtresiz H39)")

@@ -90,6 +90,13 @@ Func _TestHealth()
     _AssertEq(_HealthQuickVerdict(False, True), "onar", "Discord kapalı, internet var: onar")
     _AssertEq(_HealthQuickVerdict(False, False), "internet yok", "internet yoksa onarım önerilmez")
 
+    ; --- DNS onarımı: Şifreli DNS (DNSCrypt) kuruluysa DNS Cloudflare'e çevrilmez (Vodafone gibi hatlarda
+    ; Cloudflare yanıt vermiyor; kullanıcının çalışan DNS'i siliniyordu, 2026-12-07 denetim) ---
+    _AssertEq(_HealthDnsAction(True, True), "dnscrypt", "DNSCrypt kuruluysa servisi yeniden başlatılır")
+    _AssertEq(_HealthDnsAction(True, False), "dnscrypt", "otomatik DNS düzeltme kapalı olsa da DNSCrypt yeniden başlatılır (DNS ayarı değişmez)")
+    _AssertEq(_HealthDnsAction(False, True), "cloudflare", "DNSCrypt yoksa Cloudflare")
+    _AssertEq(_HealthDnsAction(False, False), "", "otomatik DNS düzeltme kapalı")
+
 EndFunc
 
 Func __TestHealthRow(ByRef $a, $i, $s, $fScore)

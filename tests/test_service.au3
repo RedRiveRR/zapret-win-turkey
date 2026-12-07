@@ -6,6 +6,13 @@ Func _TestService()
     ; --- _ServiceBuildBinPath (eski InstallServiceClean ile aynı kaçışlama) ---
     _AssertEq(_ServiceBuildBinPath("C:\Z\winws2.exe", '--a="x y" --b=1'), '\"C:\Z\winws2.exe\" --a=\"x y\" --b=1', "iç tırnaklar kaçışlanır")
 
+    ; --- _ServiceScBinPathCmd: sc.exe cmd'siz çağrılır. cmd \" kaçışını tanımaz; stratejideki "<s1" gibi
+    ; değerleri yönlendirme sayıp servis kurulumunu/güncellemesini bozuyordu (2026-12-07 denetim). ---
+    Local $sScCmd = _ServiceScBinPathCmd("create", "ZapretService", _ServiceBuildBinPath("C:\Z\winws2.exe", '--out-range="<s1"'), "start= auto")
+    _AssertEq($sScCmd, '"' & @SystemDir & '\sc.exe" create ZapretService binPath= "\"C:\Z\winws2.exe\" --out-range=\"<s1\"" start= auto', "sc.exe doğrudan, binPath kaçışlı")
+    _AssertFalse(StringInStr($sScCmd, "cmd") > 0, "cmd.exe kullanılmaz")
+    _AssertEq(_ServiceScBinPathCmd("config", "X", "a"), '"' & @SystemDir & '\sc.exe" config X binPath= "a"', "ek argüman yoksa sonda boşluk yok")
+
     ; --- _ServiceParseState ---
     Local $sRunning = "SERVICE_NAME: ZapretService" & @CRLF & "        TYPE               : 10  WIN32_OWN_PROCESS" & @CRLF & _
             "        STATE              : 4  RUNNING" & @CRLF & "                                (STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)"

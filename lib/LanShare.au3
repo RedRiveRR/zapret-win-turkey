@@ -130,7 +130,7 @@ Func _LanErrorReason($sLogTail)
     ; Yalnızca hata satırları: normal açılış satırları ("Using ethernet interface"...) yanlış neden üretmesin.
     Local $sErrLines = ""
     For $sLine In StringSplit(StringStripCR($sLogTail), @LF, 2)
-        If StringRegExp($sLine, "(?i)level=(error|warn)|error|fatal|panic|couldn't|failed") Then $sErrLines &= $sLine & @LF
+        If StringRegExp($sLine, "(?i)level=(error|warn)|\berror\b|fatal|panic|couldn't|failed") Then $sErrLines &= $sLine & @LF
     Next
     $sLogTail = $sErrLines
     If StringRegExp($sLogTail, "(?i)wpcap\.dll|couldn't load") Then Return "Npcap yüklenemedi (Npcap'i yeniden kurun)."
