@@ -7,7 +7,7 @@ Bu dosya, [alimali54/zapret-win-turkey](https://github.com/alimali54/zapret-win-
 ### Windows
 - **İçinde `<` geçen stratejilerle (ör. `--out-range="<s1"`, tam analizde çıkabiliyor) servis kurulamıyor, servis stratejisi değiştirilemiyor ve otomatik onarım bu stratejiye geçemiyordu.** Komut `cmd.exe` üzerinden veriliyordu; `cmd` `<` işaretini dosyadan okuma sanıyordu ("sc create hata kodu 1"). Artık `sc.exe` doğrudan çağrılır.
 - **Otomatik onarım Şifreli DNS (DNSCrypt) kullananların DNS'ini Cloudflare'e çeviriyordu.** DNSCrypt bir an yanıt vermeyince DNS "zehirli" sayılıp Cloudflare'e geçiliyordu; Cloudflare'in çalışmadığı hatlarda (ör. Vodafone) bu Discord'u tamamen koparıyordu. Artık DNSCrypt servisi yeniden başlatılır, DNS ayarına dokunulmaz.
-- Ağ paylaşımı günlüğünde "error" geçen satırlar yakalanmıyordu; bir hata mesajında kayıt dosyasının adı bozuk görünüyordu (`logspp.log`).
+- Ağ paylaşımı günlüğünde "error" geçen satırlar yakalanmıyordu; bir hata mesajında kayıt dosyasının adı bozuk görünüyordu (`logs\app.log`).
 
 ## [v5.2.7] — 2026-11-10 — kararlı (Windows)
 
