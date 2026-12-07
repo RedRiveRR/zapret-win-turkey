@@ -160,7 +160,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Spec 7.6a: /Applications dışındaysa (İndirilenler, App Translocation) taşımayı önerir. Taşındıysa true.
     private func offerMoveToApplications() -> Bool {
         let path = Bundle.main.bundlePath
-        guard !path.hasPrefix("/Applications/") else { return false }
+        // ~/Applications da yeterli (yardımcı root konumuna kopyalanır; güncelleme kullanıcıya yazılabilir klasörde çalışır).
+        guard !path.hasPrefix("/Applications/"), !path.hasPrefix(NSHomeDirectory() + "/Applications/") else { return false }
         NSApp.activate(ignoringOtherApps: true) // menü çubuğu uygulamasında uyarı öne gelsin
         let a = NSAlert()
         a.messageText = "Uygulamalar klasörüne taşınsın mı?"

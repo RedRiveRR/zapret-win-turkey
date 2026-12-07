@@ -20,6 +20,7 @@ guard let uidText = argValue("--uid"), let allowedUid = uid_t(uidText) else {
 // İstemci yanıtı beklemeden kapanırsa write SIGPIPE ile yardımcıyı öldürmesin (gözden geçirme #4)
 signal(SIGPIPE, SIG_IGN)
 ProxyKeeper.trimOwnLog() // önceki sürümlerden kalan büyük günlük (H46)
+ResourceLimits.raiseOpenFiles() // go-pcap2socks devralır
 
 let keeper = ProxyKeeper()
 keeper.restoreLeftover() // önceki çökmeden kalan yedek varsa proxy'yi geri al
@@ -49,6 +50,9 @@ while true {
     if conn < 0 { continue }
     var peerUid: uid_t = 0, peerGid: gid_t = 0
     guard getpeereid(conn, &peerUid, &peerGid) == 0, peerUid == allowedUid || peerUid == 0 else { close(conn); continue }
+    var peerPid: pid_t = 0
+    var pidLen = socklen_t(MemoryLayout<pid_t>.size)
+    if getsockopt(conn, SOL_LOCAL, LOCAL_PEERPID, &peerPid, &pidLen) != 0 { peerPid = 0 }
     var tv = timeval(tv_sec: 5, tv_usec: 0)
     setsockopt(conn, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
     var data = Data()
@@ -59,7 +63,7 @@ while true {
     case .failure(let e):
         reply = HelperProtocol.encodeReply(ok: false, message: "reddedildi: \(e)")
     case .success(let cmd):
-        reply = keeper.queue.sync { keeper.handle(cmd) }
+        reply = keeper.queue.sync { keeper.handle(cmd, peerPid: peerPid) }
     }
     _ = (reply + "\n").withCString { write(conn, $0, strlen($0)) }
     close(conn)

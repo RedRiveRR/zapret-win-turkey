@@ -38,6 +38,10 @@ final class AppController: NSObject, WKScriptMessageHandler {
     private var status: AppStatus = .ready
     private var errorText: String?
     private var busy = false
+    /// Zapret açıkken App Nap kapalı: ön proxy bu süreçte çalışır, menü çubuğu uygulaması uyutulursa trafik yavaşlar.
+    private var activity: NSObjectProtocol?
+    /// Paylaşım durumu (networksetup, ifconfig, socketfilterfw süreçleri) ana iş parçacığını bekletmesin.
+    private let shareQueue = DispatchQueue(label: "com.redriverr.zapret.share")
 
     static let supportDir: URL = {
         let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -398,6 +402,11 @@ final class AppController: NSObject, WKScriptMessageHandler {
     private static let hardwarePorts = run(["/usr/sbin/networksetup", "-listallhardwareports"])
 
     private func sendShare() {
+        let usable = status == .manual // ana iş parçacığında okunur
+        shareQueue.async { self.sendShareWork(usable: usable) }
+    }
+
+    private func sendShareWork(usable: Bool) {
         lanLock.lock()
         let on = shareOn, gw = gatewayOn
         if gw { pollGatewayLogLocked() }
@@ -409,7 +418,7 @@ final class AppController: NSObject, WKScriptMessageHandler {
         let plan = GatewayPlan.make(lanAddress: lan)
         let ifName = ifs.first { $0.1 == lan }?.0
         let mtu = GatewayPlan.deviceMTU(interfaceMTU: ifName.flatMap { GatewayPlan.mtu(ifconfig: Self.run(["/sbin/ifconfig", $0])) } ?? 1500)
-        post(Json.object(["tip": "paylasim", "acik": on, "kullanilabilir": status == .manual, "gecit": gw,
+        post(Json.object(["tip": "paylasim", "acik": on, "kullanilabilir": usable, "gecit": gw,
                           "adres": lan ?? "", "port": LanShare.port,
                           "ip": plan.deviceIP, "maske": plan.mask, "agGecidi": plan.gateway, "dns": plan.dns, "dns2": plan.dns2, "mtu": mtu,
                           "kablosuz": ifName.map { LanShare.wifiDevices(hardwarePorts: Self.hardwarePorts).contains($0) } ?? false,
@@ -425,10 +434,11 @@ final class AppController: NSObject, WKScriptMessageHandler {
 
     // MARK: Kendini güncelleme (Windows ADR-019 sözleşmesi)
     private func checkUpdate() {
-        var req = URLRequest(url: URL(string: "https://api.github.com/repos/\(SelfUpdate.repo)/releases/latest")!, timeoutInterval: 10)
+        // releases/latest değil: en son sürüm yalnız Windows'a çıkmış olabilir; listeden Mac paketi olan en yenisi.
+        var req = URLRequest(url: SelfUpdate.releasesURL, timeoutInterval: 10)
         req.setValue("RedRiveRR-Zapret-macOS", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: req) { data, _, _ in
-            guard let d = data, let r = SelfUpdate.parseRelease(d), SelfUpdate.isNewer(r.version, than: Self.appVersion) else { return }
+            guard let d = data, let r = SelfUpdate.parseReleases(d), SelfUpdate.isNewer(r.version, than: Self.appVersion) else { return }
             DispatchQueue.main.async {
                 self.update = r
                 self.log("yeni sürüm var: \(r.version)")
@@ -584,6 +594,12 @@ final class AppController: NSObject, WKScriptMessageHandler {
     private func sendStatus() {
         defer { sendStrategy() } // sonuç listesindeki "seçili" işareti çalışan stratejiyi izler
         let on = status == .manual
+        if on, activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Zapret proxy çalışıyor")
+        } else if !on, let a = activity {
+            ProcessInfo.processInfo.endActivity(a)
+            activity = nil
+        }
         DispatchQueue.main.async {
             self.onRunningChange?(on)
             self.sendShare() // paylaşım Zapret'e bağlı

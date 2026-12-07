@@ -103,6 +103,7 @@ public enum ProxyKeeperLogic {
 }
 
 extension HelperProtocol {
-    /// Sahip süreç (taslak).
-    public static func owner(claimed: Int32, peer: Int32) -> Int32 { claimed }
+    /// Proxy/ağ geçidinin sahibi: soketin öbür ucundaki süreç (çekirdek, LOCAL_PEERPID); okunamazsa istemcinin bildirdiği.
+    /// Yalnız istemcinin JSON'una güvenilirse başka bir pid (ör. 1) verilip "sahip ölünce geri al" koruması kapatılabilirdi.
+    public static func owner(claimed: Int32, peer: Int32) -> Int32 { peer > 0 ? peer : claimed }
 }

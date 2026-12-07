@@ -78,7 +78,11 @@ public final class DohSocksFront {
             var peer = sockaddr_in()
             var len = socklen_t(MemoryLayout<sockaddr_in>.size)
             let c = withUnsafeMutablePointer(to: &peer) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { accept(fd, $0, &len) } }
-            if c < 0 { continue }
+            if c < 0 {
+                // Tanıtıcı tükendiyse (EMFILE) bağlantı kuyrukta kalır, poll hemen döner: beklemeden dönmek işlemciyi yakar.
+                if errno == EMFILE || errno == ENFILE { usleep(50_000) }
+                continue
+            }
             let ip = String(cString: inet_ntoa(peer.sin_addr))
             if let allow = allow, !allow(ip) { close(c); continue }
             onClient?(ip)

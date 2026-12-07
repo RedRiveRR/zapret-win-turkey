@@ -35,8 +35,10 @@ enum HelperInstaller {
             "cp -X \(q(tmp.path)) \(q(HelperPaths.plist))",
             "chown root:wheel \(q(HelperPaths.plist))",
             "chmod 644 \(q(HelperPaths.plist))",
-            "(launchctl bootout system/\(HelperPaths.label) 2>/dev/null; true)",
-            "launchctl bootstrap system \(q(HelperPaths.plist))",
+            // bootout eşzamansız biter; hemen bootstrap "5: Input/output error" verebiliyordu (yardımcı v4 her kullanıcıda
+            // yeniden kurulur): eski iş kalkana kadar en çok 5 sn beklenir, bootstrap bir kez daha denenir.
+            "(launchctl bootout system/\(HelperPaths.label) 2>/dev/null; i=0; while launchctl print system/\(HelperPaths.label) >/dev/null 2>&1 && [ $i -lt 20 ]; do sleep 0.25; i=$((i+1)); done; true)",
+            "(launchctl bootstrap system \(q(HelperPaths.plist)) || (sleep 1; launchctl bootstrap system \(q(HelperPaths.plist))))",
         ].joined(separator: " && ")
         let apple = "do shell script \"\(appleEscape(script))\" with administrator privileges with prompt \"RedRiveRR Zapret, Mac'in proxy ayarını değiştirebilmek için yönetici yardımcısını kuracak (yalnız ilk kullanımda ve yardımcı güncellenince).\""
         // NSAppleScript ana iş parçacığı dışında güvenli değil; ayrı osascript süreci kullanılır (gözden geçirme #5).

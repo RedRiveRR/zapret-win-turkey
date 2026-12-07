@@ -27,8 +27,12 @@ public enum SelfUpdate {
 
     /// Release JSON'dan Mac paketi ve özet dosyası; ikisi de yoksa ya da adres bu deponun değilse nil.
     public static func parseRelease(_ data: Data, repo: String = repo) -> Release? {
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let tag = obj["tag_name"] as? String,
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return parse(obj, repo: repo)
+    }
+
+    static func parse(_ obj: [String: Any], repo: String) -> Release? {
+        guard let tag = obj["tag_name"] as? String,
               let assets = obj["assets"] as? [[String: Any]] else { return nil }
         func url(_ match: (String) -> Bool) -> (String, URL)? {
             for a in assets {
@@ -68,6 +72,19 @@ public enum SelfUpdate {
 }
 
 extension SelfUpdate {
-    /// Sürüm listesi (`/releases`) taslağı (stub).
-    public static func parseReleases(_ data: Data, repo: String = repo) -> Release? { nil }
+    /// Sürüm listesi (`/releases`): Mac paketi olan en yeni sürüm (taslak ve ön sürüm hariç). `releases/latest` yalnız
+    /// Windows'a çıkmış bir sürüm olabilir (v5.2.6, v5.2.7); o zaman Mac uygulaması güncelleme hiç görmüyordu.
+    public static func parseReleases(_ data: Data, repo: String = repo) -> Release? {
+        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
+        var best: Release?
+        for obj in list where (obj["draft"] as? Bool) != true && (obj["prerelease"] as? Bool) != true {
+            guard let r = parse(obj, repo: repo) else { continue }
+            if let b = best, !isNewer(r.version, than: b.version) { continue }
+            best = r
+        }
+        return best
+    }
+
+    /// Sürüm listesi adresi (en yeni 20).
+    public static var releasesURL: URL { URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=20")! }
 }

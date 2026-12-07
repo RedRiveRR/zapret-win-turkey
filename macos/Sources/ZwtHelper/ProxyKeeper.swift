@@ -17,10 +17,10 @@ final class ProxyKeeper {
     private var gatewayRetryOwner: Int32 = 0
     private var gatewayRetryDelay: TimeInterval = 30
 
-    func handle(_ cmd: HelperCommand) -> String {
+    func handle(_ cmd: HelperCommand, peerPid: Int32 = 0) -> String {
         switch cmd {
         case .proxyOn(let p, let pid):
-            proxyOn(port: p, ownerPid: pid)
+            proxyOn(port: p, ownerPid: HelperProtocol.owner(claimed: pid, peer: peerPid))
             return HelperProtocol.encodeReply(ok: on, message: on ? "proxy açık" : "proxy açılamadı")
         case .proxyOff:
             proxyOff()
@@ -28,7 +28,7 @@ final class ProxyKeeper {
         case .status:
             return HelperProtocol.encodeReply(ok: true, message: HelperProtocol.statusMessage(on: on))
         case .gatewayOn(let pid):
-            let err = gatewayOn(ownerPid: pid)
+            let err = gatewayOn(ownerPid: HelperProtocol.owner(claimed: pid, peer: peerPid))
             if err == nil { gatewayRetryAt = nil; gatewayRetryDelay = 30 }
             return HelperProtocol.encodeReply(ok: err == nil, message: err ?? "ağ geçidi açık")
         case .gatewayOff:
