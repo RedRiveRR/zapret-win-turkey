@@ -36,6 +36,7 @@ Func _TestLog()
     _LogInfo("döndürmeden sonra")
     _AssertTrue(FileGetSize($sPath & ".1") >= 1048576, "sınırı aşmış app.log yazarken app.log.1'e taşınır")
     _AssertTrue(FileGetSize($sPath) < 1024, "yeni app.log küçük")
+    FileDelete($sPath) ; sonraki test (başlatılmamış log) dosyanın olmadığını bekler
 
     ; Başlatılmamış log çökmez.
     $__g_sLogPath = ""
