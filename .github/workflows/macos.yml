@@ -14,7 +14,8 @@ on:
 
 jobs:
   test:
-    runs-on: macos-14
+    # macos-14 kaldırıldı (2026-11: "configuration not supported", işler 1 sn'de iptal oluyordu)
+    runs-on: macos-15
     defaults:
       run:
         working-directory: macos
