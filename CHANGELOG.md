@@ -2,6 +2,11 @@
 
 Bu dosya, [alimali54/zapret-win-turkey](https://github.com/alimali54/zapret-win-turkey) üzerine bu fork'ta (`gelistirme` dalı) yapılan değişiklikleri listeler. Temel: upstream `9eeac04` (v4.5 kaynakları).
 
+## [Yayınlanmamış]
+
+### Windows
+- **Lite sürüm bırakıldı** (son Lite: v5.2.8). Tam sürüm aynı motoru kullanır ve hazır stratejilerin işe yaramadığı, DNS'in yanıt vermediği durumlar için gereken araçları (tam analiz, şifreli DNS) içerir. Lite kullananlar tam sürümün ZIP'ini aynı klasöre çıkarır; ayarlar, listeler ve kurulu servis olduğu gibi çalışır.
+
 ## [v5.2.8] — 2026-12-07 — kararlı (Windows + macOS)
 
 ### Windows

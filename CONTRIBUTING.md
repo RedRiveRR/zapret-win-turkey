@@ -5,8 +5,7 @@
 | Yol | İçerik |
 |---|---|
 | `zapret-win-turkey.au3` | Ana uygulama (GUI + akış) |
-| `zapret-win-turkey-lite.au3` | Lite sürüm (blockcheck, ağ paylaşımı, DNSCrypt yok) |
-| `lib/` | Ortak, GUI'den bağımsız modüller. Ana ve lite sürüm aynı modülleri kullanır |
+| `lib/` | Ortak, GUI'den bağımsız modüller. Program bu modülleri include eder |
 | `config/strategies.ini` | Hazır ISS stratejileri |
 | `tests/` | Birim testleri (GUI ve yönetici yetkisi gerektirmez) |
 | `scripts/check.ps1` | Au3Check + sürüm tutarlılığı + birim testleri |

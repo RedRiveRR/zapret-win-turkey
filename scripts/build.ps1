@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Ana ve Lite sürüm için dağıtım ZIP'lerini üretir.
+    Dağıtım ZIP'ini üretir (Lite sürüm v5.2.8'den sonra bırakıldı, ADR-032).
 
 .DESCRIPTION
     Repoda olmayan ikililer (zapret-winws, cygwin, blockcheck yardımcıları) upstream'in
@@ -9,8 +9,7 @@
     Exe'lere sürüm bilgisi (ürün adı, açıklama, sürüm) scripts\set-version.ps1 ile yazılır.
     Upstream ZIP'indeki geliştiriciye ait config.ini ve blockcheck logları pakete alınmaz.
 
-    Çıktı: dist\zapret-win-turkey-<sürüm>-<commit>.zip, dist\zapret-win-turkey-lite-<sürüm>-<commit>.zip,
-    dist\SHA256SUMS.txt
+    Çıktı: dist\RedRiveRR-Zapret-<sürüm>-<commit>.zip, dist\SHA256SUMS.txt
 
 .PARAMETER AutoItDir
     Aut2Exe klasörünü içeren AutoIt kökü. Varsayılan: $env:AUTOIT_DIR, ~\tools\autoit-portable.
@@ -84,7 +83,6 @@ try {
 
     # Exe adları (2026-10-24'ten önce kaynak adıyla aynıydı: zapret-win-turkey.exe)
     $mainExeName = 'RedRiveRR Zapret.exe'
-    $liteExeName = 'RedRiveRR Zapret Lite.exe'
 
     . (Join-Path $PSScriptRoot 'set-version.ps1')
     . (Join-Path $PSScriptRoot 'sac-check.ps1')
@@ -120,7 +118,6 @@ try {
         throw "$exeName üç derlemede de Akıllı Uygulama Denetimi'nde engellendi; daha sonra yeniden deneyin (Windows'un kararı zamanla değişebiliyor)."
     }
     $mainExe = Invoke-Compile 'zapret-win-turkey' $mainExeName 'RedRiveRR Zapret'
-    $liteExe = Invoke-Compile 'zapret-win-turkey-lite' $liteExeName 'RedRiveRR Zapret Lite'
 
     # Ortak: repo config dosyaları ve dokümanlar
     function Copy-Common([string]$dest, [string]$scriptName) {
@@ -147,24 +144,17 @@ try {
     Get-ChildItem (Join-Path $mainDir 'bin\zapret\blockcheck') -Filter '*.log' | Remove-Item
     Copy-Common $mainDir 'zapret-win-turkey'
     Copy-Item $mainExe $mainDir
-    # Ağ paylaşımındaki cihaz türleri (scripts\make-vendors.ps1 ile üretilir; lite'ta paylaşım yok)
+    # Ağ paylaşımındaki cihaz türleri (scripts\make-vendors.ps1 ile üretilir)
     Copy-Item (Join-Path $repo 'veri') (Join-Path $mainDir 'veri') -Recurse
     $wv2Dir = Join-Path $mainDir 'bin\webview2'
     New-Item -ItemType Directory -Force -Path $wv2Dir | Out-Null
     Copy-Item (Join-Path $wv2 'build\native\x64\WebView2Loader.dll') $wv2Dir
     Copy-Item (Join-Path $wv2 'LICENSE.txt') $wv2Dir
 
-    # --- Lite paket: yalnızca motor klasörü ---
-    $liteDir = Join-Path $work 'pkg\zapret-win-turkey-lite'
-    New-Item -ItemType Directory -Force -Path (Join-Path $liteDir 'bin\zapret') | Out-Null
-    Copy-Item (Join-Path $base 'bin\zapret\zapret-winws') (Join-Path $liteDir 'bin\zapret\zapret-winws') -Recurse
-    Copy-Common $liteDir 'zapret-win-turkey-lite'
-    Copy-Item $liteExe $liteDir
-
     # --- ZIP + özetler ---
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     $zips = @()
-    foreach ($pkg in @(@{ Dir = $mainDir; Name = "RedRiveRR-Zapret-$suffix.zip" }, @{ Dir = $liteDir; Name = "RedRiveRR-Zapret-Lite-$suffix.zip" })) {
+    foreach ($pkg in @(@{ Dir = $mainDir; Name = "RedRiveRR-Zapret-$suffix.zip" })) {
         $zip = Join-Path $OutDir $pkg.Name
         if (Test-Path $zip) { Remove-Item $zip }
         Compress-Archive -Path (Join-Path $pkg.Dir '*') -DestinationPath $zip
@@ -172,7 +162,6 @@ try {
     }
     $sums = $zips | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), (Split-Path $_ -Leaf) }
     $sums += "{0}  {1}" -f (Get-FileHash $mainExe -Algorithm SHA256).Hash.ToLower(), $mainExeName
-    $sums += "{0}  {1}" -f (Get-FileHash $liteExe -Algorithm SHA256).Hash.ToLower(), $liteExeName
     # LF ve BOM'suz: `sha256sum -c SHA256SUMS.txt` ile doğrudan doğrulanabilsin.
     [IO.File]::WriteAllText((Join-Path $OutDir 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
     $sums | Write-Host

@@ -2,7 +2,7 @@
 
 ; =========================================================================
 ; --- SÜREÇ YARDIMCILARI ---
-; GUI'ye bağımlı değildir; ana ve lite sürüm tarafından ortak kullanılır.
+; GUI'ye bağımlı değildir; programın ve sağlık kontrolünün ortak modülü.
 ; =========================================================================
 
 ; $sPath, $sDir klasörünün (veya alt klasörlerinin) içinde mi? Büyük/küçük harf duyarsız.

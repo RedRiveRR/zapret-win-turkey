@@ -23,7 +23,7 @@ Bu depo, [alimali54/zapret-win-turkey](https://github.com/alimali54/zapret-win-t
 - [Ekranlar](#ekranlar)
 - [Servis ve otomatik onarım](#servis-ve-otomatik-onarım)
 - [Akıllı analiz nasıl ölçer?](#akıllı-analiz-nasıl-ölçer)
-- [Klasik arayüz ve Lite sürüm](#klasik-arayüz-ve-lite-sürüm)
+- [Klasik arayüz](#klasik-arayüz)
 - [Ağdaki cihazlarla paylaşım](#ağdaki-cihazlarla-paylaşım)
 - [Sorun giderme](#sorun-giderme)
 - [Gizlilik](#gizlilik)
@@ -62,7 +62,6 @@ Intel ve Apple Silicon (M1, M2, M3, M4…) Mac'ler için, macOS 12 Monterey ve s
 
 1. [Releases](https://github.com/RedRiveRR/zapret-win-turkey/releases) sayfasından son sürümü indirin:
    - `RedRiveRR-Zapret-v5.2.8.zip` — tam sürüm (önerilen).
-   - `RedRiveRR-Zapret-Lite-v5.2.8.zip` — yalnızca temel işlevler, küçük pencere.
    - `SHA256SUMS.txt` ile indirdiğiniz dosyayı doğrulayabilirsiniz.
 2. ZIP'i bir klasöre çıkarın (ör. `Belgeler\RedRiveRR Zapret`). ZIP'in içinden çalıştırmayın.
 3. **`RedRiveRR Zapret.exe`** dosyasını çalıştırın; yönetici izni istenir.
@@ -123,9 +122,9 @@ Her strateji winws2 ile kısa süre başlatılır ve `gateway.discord.gg`, `disc
 
 Zapret motoru hiç başlatılamazsa (ör. sürücü yüklenemiyor) analiz yanıltıcı 0.0 puanlar yerine açık bir hata verir ve önceki sonuçlarınız silinmez.
 
-## Klasik arayüz ve Lite sürüm
+## Klasik arayüz
 - **Klasik arayüz:** *Diğer → Klasik arayüze geç* alimali54/zapret-win-turkey'in özgün penceresini açar (tek sayfa, Windows düğmeleri). Oradaki **Yeni arayüz** düğmesiyle geri dönersiniz. Kalıcı olarak klasik arayüzü kullanmak için *Ayarlar → Yeni arayüz* anahtarını kapatın ya da programı `/eski-arayuz` ile başlatın.
-- **Lite sürüm** (`RedRiveRR Zapret Lite.exe`): yalnızca motor klasörüyle gelen küçük paket; başlat/durdur, strateji, servis ve hazır profilleri akıllı test etme (tepsi menüsü). Ağ paylaşımı ve DNSCrypt içermez.
+- **Lite sürüm v5.2.8'de son kez yayınlandı.** Lite kullanıyorsanız tam sürümün ZIP'ini aynı klasöre çıkarın (programı önce tepsiden kapatın); ayarlarınız, listeleriniz ve kurulu servisiniz olduğu gibi çalışır, sonra `RedRiveRR Zapret.exe` ile açın.
 
 ## Ağdaki cihazlarla paylaşım
 PlayStation, Xbox, Nintendo Switch ve akıllı TV gibi cihazlar, bilgisayarınızdaki Zapret üzerinden internete çıkabilir. Böylece Discord gibi engelli hizmetler bu cihazlarda da açılır (ör. PS5'te Discord ve sesli sohbet). Altyapı: [go-pcap2socks](https://github.com/DaniilSokolyuk/go-pcap2socks).
@@ -162,7 +161,7 @@ PlayStation, Xbox, Nintendo Switch ve akıllı TV gibi cihazlar, bilgisayarını
 - Kurulu değilse paketteki DNSCrypt, paylaşıma özel **geçici** bir kopya olarak çalışır (127.0.0.1:5354). Bu bir servis değildir, bilgisayarınızın DNS ayarına dokunmaz ve paylaşım kapanınca kapanır.
 - İkisi de olmazsa şifresiz DNS'e düşülür ve sayfadaki **Cihazların DNS'i** satırı "Şifresiz" uyarısı verir; bu durumda Discord açılmayabilir.
 
-**Kararlılık.** Paylaşım her açılışta doğru ağ kartını ve çakışmayan adres aralığını kendisi seçer. Paylaşım ya da şifreli DNS düşerse bir kez kendiliğinden yeniden başlar; olmazsa nedeni bildirilir. Kayıtlar `logs\paylasim.log` ve `logs\paylasim-dns.log` dosyalarındadır. Lite sürümde ağ paylaşımı yoktur.
+**Kararlılık.** Paylaşım her açılışta doğru ağ kartını ve çakışmayan adres aralığını kendisi seçer. Paylaşım ya da şifreli DNS düşerse bir kez kendiliğinden yeniden başlar; olmazsa nedeni bildirilir. Kayıtlar `logs\paylasim.log` ve `logs\paylasim-dns.log` dosyalarındadır.
 
 ## Sorun giderme
 

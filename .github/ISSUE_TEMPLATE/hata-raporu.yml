@@ -10,8 +10,8 @@ body:
     id: surum
     attributes:
       label: Program sürümü
-      description: Pencere başlığında yazar (ör. 4.5) ve Lite mı?
-      placeholder: "4.5 / 4.5 Lite"
+      description: Pencere başlığında yazar (ör. 5.2.8)
+      placeholder: "5.2.8"
     validations:
       required: true
   - type: dropdown

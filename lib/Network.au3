@@ -4,7 +4,7 @@
 
 ; =========================================================================
 ; --- AĞ / DNS YARDIMCILARI ---
-; GUI'ye bağımlı değildir; ana ve lite sürüm tarafından ortak kullanılır.
+; GUI'ye bağımlı değildir; programın ve sağlık kontrolünün ortak modülü.
 ; =========================================================================
 
 ; Fiziksel, açık durumdaki ilk ağ bağdaştırıcısını $adapter değişkenine atayan PowerShell parçası.
